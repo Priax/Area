@@ -1,4 +1,6 @@
 package com.example.area_backend.Services.Gmail;
+
+import com.example.area_backend.Auth.OAuthReturn;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -23,11 +25,10 @@ import com.google.api.client.auth.oauth2.Credential;
 import com.google.api.client.googleapis.auth.oauth2.GoogleAuthorizationCodeFlow;
 import com.google.api.client.googleapis.auth.oauth2.GoogleClientSecrets;
 import com.google.api.client.googleapis.auth.oauth2.GoogleTokenResponse;
-import com.google.api.client.googleapis.javanet.GoogleNetHttpTransport;
+import com.google.api.client.googleapis.apache.v2.GoogleApacheHttpTransport;
 import com.google.api.client.http.GenericUrl;
 import com.google.api.client.http.HttpRequest;
 import com.google.api.client.http.HttpTransport;
-import com.google.api.client.http.javanet.NetHttpTransport;
 import com.google.api.client.json.JsonFactory;
 import com.google.api.client.json.gson.GsonFactory;
 import com.google.api.client.util.store.FileDataStoreFactory;
@@ -57,14 +58,14 @@ public class GmailService extends Handler
     private final GoogleAuthorizationCodeFlow flow;
     private String redirectUri;
     private GoogleClientSecrets clientSecrets;
-    private NetHttpTransport httpTransport;
+    private HttpTransport httpTransport;
     private final AccountApiService apiService;
     private final UsersRepo usersRepo;
 
     public GmailService(AccountApiService apiService, UsersRepo usersRepo)
     {
         try {
-            this.httpTransport = GoogleNetHttpTransport.newTrustedTransport();
+            this.httpTransport = GoogleApacheHttpTransport.newTrustedTransport();
         } catch (IOException | GeneralSecurityException e) {
             System.err.println("Error with google: " + e);
         }
@@ -102,11 +103,16 @@ public class GmailService extends Handler
 
     public String getAuthorizationUrl(String userId, String emailId)
     {
+        return this.getAuthorizationUrl(userId, emailId, false);
+    }
+
+    public String getAuthorizationUrl(String userId, String emailId, boolean mobile)
+    {
         if (this.flow == null) {
             System.err.println("Flow is null");
             return (null);
         }
-        String concatString = userId + ":" + emailId;
+        String concatString = OAuthReturn.wrapState(userId + ":" + emailId, mobile);
         return this.flow.newAuthorizationUrl()
                 .setRedirectUri(this.redirectUri)
                 .setState(concatString)
@@ -197,7 +203,7 @@ public class GmailService extends Handler
             String accessToken = credential.getAccessToken();
             if (accessToken != null) {
                 try {
-                    HttpTransport transport = GoogleNetHttpTransport.newTrustedTransport();
+                    HttpTransport transport = GoogleApacheHttpTransport.newTrustedTransport();
                     GenericUrl revokeUrl = new GenericUrl("https://accounts.google.com/o/oauth2/revoke?token=" + accessToken);
                     HttpRequest request = transport.createRequestFactory().buildGetRequest(revokeUrl);
                     request.execute();
@@ -223,8 +229,8 @@ public class GmailService extends Handler
     @GetMapping("gmailOauth/callback")
     public ResponseEntity<String> handleGmailCallback(@RequestParam("state") String credential, @RequestParam("code") String code)
     {
-        String[] stateParts = credential.split(":");
+        String[] stateParts = OAuthReturn.unwrapState(credential).split(":", 2);
         this.handleAuthorizationCode(stateParts[0], stateParts[1], code);
-        return ResponseEntity.ok("You can close this window");
+        return OAuthReturn.done(credential);
     }
 }

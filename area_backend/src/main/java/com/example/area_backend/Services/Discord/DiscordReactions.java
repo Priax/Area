@@ -1,5 +1,6 @@
 package com.example.area_backend.Services.Discord;
 
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,10 @@ import net.dv8tion.jda.api.managers.channel.concrete.TextChannelManager;
 
 public class DiscordReactions extends Handler
 {
+
+    private static final long ALL_CHANNEL_PERMISSIONS = Permission.getRaw(
+        Arrays.stream(Permission.values()).filter(Permission::isChannel).toList());
+
     private final HandleArgument handleArgument;
     private final Constants gloabalVariable = new Constants();
 
@@ -214,7 +219,7 @@ public class DiscordReactions extends Handler
                 return (Optional.ofNullable(null));
             }
             TextChannelManager manager = finalChannel.getManager();
-            manager.putMemberPermissionOverride(userToBan.getIdLong(),(long)0 , Permission.ALL_CHANNEL_PERMISSIONS).queue();
+            manager.putMemberPermissionOverride(userToBan.getIdLong(),(long)0 , ALL_CHANNEL_PERMISSIONS).queue();
         } else {
             Guild finalGuild = this.discordJda.getGuildById(idGuild);
             if (finalGuild == null) {

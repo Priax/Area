@@ -147,17 +147,26 @@ public class ActionController {
         if (roleNbr == 0) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Error : User with Token = \"" + access_token + "\" and UserId = \"" + userId + "\" is unauthorized.");
         }
-        if (action == null) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Error : Value to update action in body is required.");
+        if (action == null || action.getId() == null) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Error : Action with an id is required in body.");
         }
-        if (roleNbr == 1 && !action.getId().equals(userLongId)) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Error : User with UserId = \"" + userId + "\" cannot change data from not himself.");
+        Optional<ActionsTable> stored = this.actionService.getActionById(String.valueOf(action.getId()));
+        if (!stored.isPresent()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Error : Id = " + action.getId() + " not found.");
         }
-        this.existingActionTable = this.actionService.updateAction(action);
-        if (this.existingActionTable.isPresent()) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Error : Id = " + action.getId() + " not found.");
+        ActionsTable existing = stored.get();
+        if (roleNbr == 1 && !existing.getUserTable().getId().equals(userLongId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Error : User with UserId = \"" + userId + "\" cannot change data from not himself.");
         }
-        return ResponseEntity.ok().body(this.existingActionTable.get());
+        existing.setService(action.getService());
+        existing.setValues(action.getValues());
+        existing.setActionName(action.getActionName());
+        existing.setDate(action.getDate());
+        Optional<ActionsTable> updated = this.actionService.updateAction(existing);
+        if (!updated.isPresent()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Error : Id = " + action.getId() + " not found.");
+        }
+        return ResponseEntity.ok().body(updated.get());
     }
 
     @CrossOrigin(origins = "http://localhost:8081")

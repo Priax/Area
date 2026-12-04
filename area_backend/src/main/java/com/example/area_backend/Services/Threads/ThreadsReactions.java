@@ -3,7 +3,10 @@ package com.example.area_backend.Services.Threads;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
+import java.net.URI;
 import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.Optional;
 
@@ -28,7 +31,7 @@ public class ThreadsReactions {
         try {
             String data = "?creation_id=" + jsonValues.getString("id") +
                           "&access_token=" + credential.getString("threads_access_token");
-            URL url = new URL(publishUrl + data);
+            URL url = URI.create(publishUrl + data).toURL();
             HttpURLConnection connection = (HttpURLConnection) url.openConnection();
             connection.setRequestMethod("POST");
             connection.setDoOutput(true);
@@ -81,16 +84,15 @@ public class ThreadsReactions {
         }
         try {
             String data = "?media_type=" + media +
-                          "&text=" + message +
+                          "&text=" + encode(message) +
                           "&access_token=" + credential.getString("threads_access_token");
             if (media.equals("IMAGE")) {
-                data = data + "&image_url=" + links;
+                data = data + "&image_url=" + encode(links);
             }
             if (media.equals("VIDEO")) {
-                data = data + "&video_url=" + links;
+                data = data + "&video_url=" + encode(links);
             }
-            data = data.replaceAll(" ", "%20");
-            URL url = new URL(postUrl + data);
+            URL url = URI.create(postUrl + data).toURL();
             connection = (HttpURLConnection) url.openConnection();
             connection.setRequestMethod("POST");
             connection.setDoOutput(true);
@@ -116,4 +118,9 @@ public class ThreadsReactions {
         return (Optional.ofNullable(null));
     }
 
+
+    private static String encode(String value)
+    {
+        return (URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20"));
+    }
 }

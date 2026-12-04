@@ -32,12 +32,16 @@ public class Discord
     @PostConstruct
     public void initBot()
     {
-        JDABuilder.createLight(bot_token, GatewayIntent.GUILD_MESSAGES, GatewayIntent.MESSAGE_CONTENT, GatewayIntent.GUILD_MEMBERS)
-            .setChunkingFilter(ChunkingFilter.ALL)
-            .enableIntents(GatewayIntent.GUILD_MEMBERS)
-            .setMemberCachePolicy(MemberCachePolicy.ALL)
-            .addEventListeners(new ListenerDiscord(actionsService, reactionsService, handlingReaction))
-            .addEventListeners(new ReadyBot())
-            .build();
+        try {
+            JDABuilder.createLight(bot_token, GatewayIntent.GUILD_MESSAGES, GatewayIntent.MESSAGE_CONTENT, GatewayIntent.GUILD_MEMBERS)
+                .setChunkingFilter(ChunkingFilter.ALL)
+                .enableIntents(GatewayIntent.GUILD_MEMBERS)
+                .setMemberCachePolicy(MemberCachePolicy.ALL)
+                .addEventListeners(new ListenerDiscord(actionsService, reactionsService, handlingReaction))
+                .addEventListeners(new ReadyBot())
+                .build();
+        } catch (Exception e) {
+            System.err.println("Discord désactivé: " + e.getMessage());
+        }
     }
 }

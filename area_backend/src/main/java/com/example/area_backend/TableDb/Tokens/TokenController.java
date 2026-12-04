@@ -156,7 +156,7 @@ public class TokenController
             return (0);
         }
         String token = access_token.replace("Bearer ", "");
-        if (this.isTokenExistInTable(token))
+        if (!this.isTokenExistInTable(token))
             return 0;
         return (this.tokensService.isUserAuthorized(new TokensTable(token, userId)));
     }

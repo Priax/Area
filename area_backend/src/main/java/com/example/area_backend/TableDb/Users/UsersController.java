@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.example.area_backend.TableDb.Credentials.CredentialsService;
 import com.example.area_backend.TableDb.Tokens.TokenController;
 import org.springframework.web.bind.annotation.CrossOrigin;
 
@@ -28,6 +29,9 @@ public class UsersController {
 
     @Autowired
     private TokenController tockensController;
+
+    @Autowired
+    private CredentialsService credentialsService;
     
     @CrossOrigin(origins = "http://localhost:8081")
     @GetMapping("/")
@@ -118,6 +122,7 @@ public class UsersController {
         if (!this.existingUserTable.isPresent()) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Error : Id = " + user.getId() + " not found.");
         }
+        this.credentialsService.syncEmail(this.existingUserTable.get());
         return ResponseEntity.ok().body(this.existingUserTable.get());
     }
 

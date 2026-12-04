@@ -3,6 +3,7 @@ package com.example.area_backend.TableDb.AccountApi;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
+import java.net.URI;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
@@ -70,7 +71,7 @@ public class AccountApiService {
             return (new Tuple<>((long)-1, null));
         }
         try {
-            URL url = new URL("https://oauth2.googleapis.com/tokeninfo?access_token=" + loginGoogle.getToken());
+            URL url = URI.create("https://oauth2.googleapis.com/tokeninfo?access_token=" + loginGoogle.getToken()).toURL();
             HttpURLConnection connection = (HttpURLConnection) url.openConnection();
             connection.setRequestMethod("GET");
             int responseCode = connection.getResponseCode();

@@ -130,7 +130,7 @@ public class ResultController {
     @PutMapping("/update")
     public ResponseEntity<?> updateResult(
         @RequestHeader(value="Authorization", required=false, defaultValue="null") String access_token,
-        @RequestHeader(value="ReactionID", required=false, defaultValue="null") String userId,
+        @RequestHeader(value="UserID", required=false, defaultValue="null") String userId,
         @RequestBody ResultsTable result)
     {
         Long userLongId;
@@ -143,17 +143,25 @@ public class ResultController {
         if (roleNbr == 0) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Error : User with Token = \"" + access_token + "\" and UserId = \"" + userId + "\" is unauthorized.");
         }
-        if (result == null) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Error : Value to update reation in body is required.");
+        if (result == null || result.getId() == null) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Error : Result with an id is required in body.");
         }
-        if (roleNbr == 1 && !result.getId().equals(userLongId)) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Error : User with UserId = \"" + userId + "\" cannot change data from not himself.");
+        Optional<ResultsTable> stored = this.resultsService.getResultById(String.valueOf(result.getId()));
+        if (!stored.isPresent()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Error : Id = " + result.getId() + " not found.");
         }
-        this.existingReactionTable = this.resultsService.updateResult(result);
-        if (this.existingReactionTable.isPresent()) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Error : Id = " + result.getId() + " not found.");
+        ResultsTable existing = stored.get();
+        if (roleNbr == 1 && !existing.getUserTable().getId().equals(userLongId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Error : User with UserId = \"" + userId + "\" cannot change data from not himself.");
         }
-        return ResponseEntity.ok().body(this.existingReactionTable.get());
+        existing.setService(result.getService());
+        existing.setValues(result.getValues());
+        existing.setDate(result.getDate());
+        Optional<ResultsTable> updated = this.resultsService.updateResult(existing);
+        if (!updated.isPresent()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Error : Id = " + result.getId() + " not found.");
+        }
+        return ResponseEntity.ok().body(updated.get());
     }
 
     @CrossOrigin(origins = "http://localhost:8081")

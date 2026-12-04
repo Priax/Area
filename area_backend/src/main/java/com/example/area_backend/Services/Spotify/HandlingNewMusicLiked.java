@@ -5,7 +5,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import se.michaelthelin.spotify.model_objects.specification.SavedTrack;
 
 public class HandlingNewMusicLiked
 {
@@ -40,7 +39,7 @@ public class HandlingNewMusicLiked
         return (this.musicLikedPerUser.containsKey(userId));
     }
 
-    public List<String> isNewMusicLikedForUser(String userId, SavedTrack[] musicsId)
+    public List<String> isNewMusicLikedForUser(String userId, List<String> musicsId)
     {
         List<String> newMusicId = new ArrayList<>();
         if (!this.isAccountMonitored(userId)) {
@@ -48,9 +47,9 @@ public class HandlingNewMusicLiked
         }
         List<String> allMusicIdSaved = this.musicLikedPerUser.get(userId);
         List<String> MusicIdToSaved = new ArrayList<>();
-        int size = musicsId.length;
+        int size = musicsId.size();
         for (int i = 0; i < size; i++) {
-            String musicId = musicsId[i].getTrack().getId();
+            String musicId = musicsId.get(i);
             if (!allMusicIdSaved.contains(musicId)) {
                 newMusicId.add(musicId);
             }
@@ -63,15 +62,15 @@ public class HandlingNewMusicLiked
         return (newMusicId);
     }
 
-    public void setMusicAlreadyLiked(String userId, SavedTrack[] musicsId)
+    public void setMusicAlreadyLiked(String userId, List<String> musicsId)
     {
         List<String> MusicIdToSaved = new ArrayList<>();
         if (!this.isAccountMonitored(userId)) {
             return;
         }
-        int size = musicsId.length;
+        int size = musicsId.size();
         for (int i = 0; i < size; i++) {
-            String musicId = musicsId[i].getTrack().getId();
+            String musicId = musicsId.get(i);
             MusicIdToSaved.add(musicId);
         }
         this.musicLikedPerUser.put(userId, MusicIdToSaved);

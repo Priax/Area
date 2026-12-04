@@ -1,7 +1,10 @@
 package com.example.area_backend.Services.Spotify;
 
+import com.example.area_backend.Auth.OAuthReturn;
+
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -38,15 +41,9 @@ import com.example.area_backend.Tuple;
 import jakarta.annotation.PostConstruct;
 import se.michaelthelin.spotify.SpotifyApi;
 import se.michaelthelin.spotify.exceptions.SpotifyWebApiException;
-import se.michaelthelin.spotify.model_objects.special.SnapshotResult;
 import se.michaelthelin.spotify.model_objects.specification.Paging;
 import se.michaelthelin.spotify.model_objects.specification.Playlist;
 import se.michaelthelin.spotify.model_objects.specification.PlaylistSimplified;
-import se.michaelthelin.spotify.model_objects.specification.SavedTrack;
-import se.michaelthelin.spotify.requests.data.library.GetUsersSavedTracksRequest;
-import se.michaelthelin.spotify.requests.data.playlists.AddItemsToPlaylistRequest;
-import se.michaelthelin.spotify.requests.data.playlists.CreatePlaylistRequest;
-import se.michaelthelin.spotify.requests.data.playlists.GetListOfUsersPlaylistsRequest;
 
 @Component
 @EnableScheduling
@@ -142,6 +139,11 @@ public class UserSpotify
         return (this.credentialSpotify.getAuthorizationUri(userId));
     }
 
+    public String getAuthorizationUri(String userId, boolean mobile)
+    {
+        return (this.credentialSpotify.getAuthorizationUri(userId, mobile));
+    }
+
     private void checkMusicLiked(String userID)
     {
         HandlerSpotifyApi spotifyApiUser = this.userMap.get(userID);
@@ -149,17 +151,11 @@ public class UserSpotify
                 spotifyApiUser.setUserAuthorized();
             }
             SpotifyApi apiUser = spotifyApiUser.getSpotifyApi().getRight();
-            GetUsersSavedTracksRequest requestSavedTrack = apiUser.getUsersSavedTracks()
-                .limit(50)
-                .build();
-            Paging<SavedTrack> savedTracks;
-            try {
-                savedTracks = requestSavedTrack.execute();
-            } catch (IOException | SpotifyWebApiException | ParseException e) {
-                System.err.println("Erreur dans spotify: " + e);
+            List<String> savedTracks = SpotifySavedTracks.recentIds(apiUser.getAccessToken(), 50);
+            if (savedTracks == null) {
                 return;
             }
-            this.userMusicLiked.setMusicAlreadyLiked(userID, savedTracks.getItems());
+            this.userMusicLiked.setMusicAlreadyLiked(userID, savedTracks);
     }
 
     private void addUserAccount(String userID)
@@ -217,25 +213,26 @@ public class UserSpotify
         this.userMusicLiked.deleteAllUser();
     }
 
-    private String getPlaylistIDIfExist(SpotifyApi spotifyApiUser, String realUserId, String nameOfThePlaylist)
+    private String getPlaylistIDIfExist(SpotifyApi spotifyApiUser, String nameOfThePlaylist)
+        throws IOException, SpotifyWebApiException, ParseException
     {
-        GetListOfUsersPlaylistsRequest request = spotifyApiUser.getListOfUsersPlaylists(realUserId).build();
-        Paging<PlaylistSimplified> playlistSaved;
-        try {
-            playlistSaved = request.execute();
-        } catch (IOException | SpotifyWebApiException | ParseException e) {
-            System.err.println("Error when fetching playlist saved: " + e.getMessage());
-            return (null);
-        }
-        PlaylistSimplified[] allPlaylistSaved = playlistSaved.getItems();
-        int nbPlaylist = allPlaylistSaved.length;
-
-        for (int i = 0; i < nbPlaylist; i++) {
-            if (allPlaylistSaved[i].getName().equals(nameOfThePlaylist)) {
-                return (allPlaylistSaved[i].getId());
+        int offset = 0;
+        while (true) {
+            Paging<PlaylistSimplified> page = spotifyApiUser.getCurrentUsersPlaylists()
+                .limit(50)
+                .offset(offset)
+                .build()
+                .execute();
+            for (PlaylistSimplified playlist : page.getItems()) {
+                if (nameOfThePlaylist.equals(playlist.getName())) {
+                    return (playlist.getId());
+                }
             }
+            if (page.getNext() == null) {
+                return (null);
+            }
+            offset += page.getItems().length;
         }
-        return (null);
     }
 
     public String createPlaylist(String userId, String nameOfThePlaylist, String description, boolean isPublic, boolean isCollaborative, boolean EvenIsExist)
@@ -249,27 +246,25 @@ public class UserSpotify
             spotifyUser.setUserAuthorized();
         }
         SpotifyApi spotifyApiUser = spotifyUser.getSpotifyApi().getRight();
-        String realUserId = spotifyUser.getSpotifyApi().getLeft();
-        if (!EvenIsExist) {
-            String playlistIdAlreadyExist = this.getPlaylistIDIfExist(spotifyApiUser, realUserId, nameOfThePlaylist);
-            if (playlistIdAlreadyExist != null) {
-                return (playlistIdAlreadyExist);
-            }
-        }
-        CreatePlaylistRequest createPlaylistRequest = spotifyApiUser.createPlaylist(realUserId, nameOfThePlaylist)
-            .collaborative(isCollaborative)
-            .public_(isPublic)
-            .description(description)
-            .build();
-        Playlist newPlaylist;
         try {
-            newPlaylist = createPlaylistRequest.execute();
+            if (!EvenIsExist) {
+                String playlistIdAlreadyExist = this.getPlaylistIDIfExist(spotifyApiUser, nameOfThePlaylist);
+                if (playlistIdAlreadyExist != null) {
+                    return (playlistIdAlreadyExist);
+                }
+            }
+            Playlist newPlaylist = spotifyApiUser.createPlaylist(nameOfThePlaylist)
+                .collaborative(isCollaborative)
+                .public_(isPublic)
+                .description(description)
+                .build()
+                .execute();
+            System.out.println("Playlist: " + nameOfThePlaylist + " has been created succesfully by user = " + userId);
+            return (newPlaylist.getId());
         } catch (IOException | SpotifyWebApiException | ParseException e) {
             System.err.println("Failed to create Playlist for user " + userId + ": " + e);
             return (null);
         }
-        System.out.println("Playlist: " + nameOfThePlaylist + " has been created succesfully by user = " + userId);
-        return (newPlaylist.getId());
     }
 
     public String addItemToPlaylist(String userId, String playlistId, String[] uris, int position)
@@ -284,23 +279,16 @@ public class UserSpotify
         }
         uris = this.putAllLinkBeforeMusicId(uris);
         SpotifyApi spotifyApiUser = spotifyUser.getSpotifyApi().getRight();
-        AddItemsToPlaylistRequest addItemRequest;
-        SnapshotResult snapshotResult;
+        var request = spotifyApiUser.addItemsToPlaylist(playlistId).uris(Arrays.asList(uris));
         if (position > 0) {
-            addItemRequest = spotifyApiUser.addItemsToPlaylist(playlistId, uris)
-               .position(position)
-               .build();
-        } else {
-            addItemRequest = spotifyApiUser.addItemsToPlaylist(playlistId, uris)
-               .build();
+            request = request.position(position);
         }
         try {
-            snapshotResult = addItemRequest.execute();
+            return (request.build().execute().getSnapshotId());
         } catch (IOException | SpotifyWebApiException | ParseException e) {
             System.err.println("Failed to add Item in Playlist for user " + userId + ": " + e);
             return (null);
         }
-        return (snapshotResult.getSnapshotId());
     }
 
     private String[] putAllLinkBeforeMusicId(String[] uris)
@@ -325,17 +313,11 @@ public class UserSpotify
                 spotifyApiUser.setUserAuthorized();
             }
             SpotifyApi apiUser = spotifyApiUser.getSpotifyApi().getRight();
-            GetUsersSavedTracksRequest requestSavedTrack = apiUser.getUsersSavedTracks()
-                .limit(50)
-                .build();
-            Paging<SavedTrack> savedTracks;
-            try {
-                savedTracks = requestSavedTrack.execute();
-            } catch (IOException | SpotifyWebApiException | ParseException e) {
-                System.err.println("Erreur dans spotify: " + e);
+            List<String> savedTracks = SpotifySavedTracks.recentIds(apiUser.getAccessToken(), 50);
+            if (savedTracks == null) {
                 continue;
             }
-            List<String> newMusicId = this.userMusicLiked.isNewMusicLikedForUser(user, savedTracks.getItems());
+            List<String> newMusicId = this.userMusicLiked.isNewMusicLikedForUser(user, savedTracks);
             if (newMusicId == null) {
                 continue;
             }
@@ -389,7 +371,7 @@ public class UserSpotify
     public ResponseEntity<String> handleSpotifyCallback(@RequestParam("code") String code, @RequestParam("state") String credential)
     {
         this.credentialSpotify.setAccessTokenAndRefreshToken(code);
-        this.addUserAccount(credential);
-        return ResponseEntity.ok("You can close this window");
+        this.addUserAccount(OAuthReturn.unwrapState(credential));
+        return OAuthReturn.done(credential);
     }
 }

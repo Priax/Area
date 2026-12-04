@@ -109,17 +109,48 @@ public class CredentialsController
         if (roleNbr == 0) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Error : User with Token = \"" + access_token + "\" and UserId = \"" + userId + "\" is unauthorized.");
         }
-        if (credential == null) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Error : Value to update credential in body is required.");
+        if (credential == null || credential.getId() == null) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Error : Credential with an id is required in body.");
         }
-        if (roleNbr == 1 && !credential.getUser().getId().equals(userLongId)) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Error : User with UserId = \"" + userId + "\" cannot change data from not himself.");
+        Optional<CredentialsTable> stored = this.credentialsService.getCredentialById(credential.getId());
+        if (!stored.isPresent()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Error : Id = " + credential.getId() + " not found.");
         }
-        this.existingCredentialTable = this.credentialsService.updateCredential(credential);
-        if (this.existingCredentialTable.isPresent()) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Error : Id = " + credential.getId() + " not found.");
+        CredentialsTable existing = stored.get();
+        if (roleNbr == 1 && !existing.getUser().getId().equals(userLongId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Error : User with UserId = \"" + userId + "\" cannot change data from not himself.");
         }
-        return ResponseEntity.ok().body(this.existingCredentialTable.get());
+        existing.setEmail(credential.getEmail());
+        Optional<CredentialsTable> updated = this.credentialsService.updateCredential(existing);
+        if (!updated.isPresent()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Error : Id = " + credential.getId() + " not found.");
+        }
+        return ResponseEntity.ok().body(updated.get());
+    }
+
+    @CrossOrigin(origins = "http://localhost:8081")
+    @PutMapping("/password")
+    public ResponseEntity<String> changePassword(
+        @RequestHeader(value="Authorization", required=false, defaultValue="null") String access_token,
+        @RequestHeader(value="UserID", required=false, defaultValue="null") String userId,
+        @RequestBody PasswordChange body)
+    {
+        if (this.tockensController.isUserAuthorized(access_token, userId) == 0) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Error : unauthorized.");
+        }
+        if (body == null) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Error : currentPassword and newPassword are required.");
+        }
+        switch (this.credentialsService.changePassword(Long.valueOf(userId), body.getCurrentPassword(), body.getNewPassword())) {
+            case OK:
+                return ResponseEntity.ok().body("Password updated");
+            case WRONG_PASSWORD:
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Error : current password is wrong.");
+            case NOT_FOUND:
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Error : credential not found.");
+            default:
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Error : new password must have at least 5 characters.");
+        }
     }
 
     @CrossOrigin(origins = "http://localhost:8081")
