@@ -1,5 +1,7 @@
 package com.example.area_backend.Services.Spotify;
 
+import com.example.area_backend.Auth.OAuthReturn;
+
 import java.io.IOException;
 import java.net.URI;
 import java.util.Arrays;
@@ -25,7 +27,7 @@ public class CredentialSpotify
     private String clientSecret;
     private SpotifyApi spotifyApi;
     private AuthorizationCodeUriRequest authorizationCodeUriRequest;
-    private static final URI redirectUri = SpotifyHttpManager.makeUri("http://localhost:8080/spotifyoauth/callback");
+    private static final URI redirectUri = SpotifyHttpManager.makeUri("http://127.0.0.1:8080/spotifyoauth/callback");
     private static final String SCOPES = String.join(",", Arrays.asList("user-read-playback-state", "user-modify-playback-state", "user-read-currently-playing", "playlist-read-private", "playlist-modify-private", "playlist-modify-public", "user-read-email", "user-library-read"));
     private final CompletableFuture<Boolean> isUserAuthorized;
 
@@ -70,7 +72,12 @@ public class CredentialSpotify
 
     public String getAuthorizationUri(String userId)
     {
-        this.setAuthorizationCodeUri(userId);
+        return this.getAuthorizationUri(userId, false);
+    }
+
+    public String getAuthorizationUri(String userId, boolean mobile)
+    {
+        this.setAuthorizationCodeUri(OAuthReturn.wrapState(userId, mobile));
         return this.authorizationCodeUriRequest.execute().toString();
     }
 

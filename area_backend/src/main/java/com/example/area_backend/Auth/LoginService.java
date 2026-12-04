@@ -43,12 +43,16 @@ public class LoginService extends Handler
     @Value("${spring.services.threads.applicationId}")
 	private String appId;
 
+    @Value("${THREADS_REDIRECT_URI:}")
+    private String threadsRedirectUri;
+
     @CrossOrigin(origins = "http://localhost:8081")
     @PostMapping("/login/gmail")
     public ResponseEntity<?> loginWithGmail
     (
         @RequestHeader(value="Authorization", required=false, defaultValue="null") String access_token,
         @RequestHeader(value="UserID", required=false, defaultValue="null") String userId,
+        @RequestHeader(value=OAuthReturn.CLIENT_HEADER, required=false) String client,
         @RequestBody String email
     )
     {
@@ -58,7 +62,7 @@ public class LoginService extends Handler
         if (Handler.gmailService.isUserAuthorized(email)) {
             return ResponseEntity.status(HttpStatus.ALREADY_REPORTED).body("User Already Saved");
         }
-        return ResponseEntity.ok().body(Handler.gmailService.getAuthorizationUrl(userId, email));
+        return ResponseEntity.ok().body(Handler.gmailService.getAuthorizationUrl(userId, email, OAuthReturn.fromMobile(client)));
     }
 
     @CrossOrigin(origins = "http://localhost:8081")
@@ -86,7 +90,8 @@ public class LoginService extends Handler
     @PostMapping("/login/spotify")
     public ResponseEntity<?> loginWithSpotify(
         @RequestHeader(value="Authorization", required=false, defaultValue="null") String access_token,
-        @RequestHeader(value="UserID", required=false, defaultValue="null") String userId
+        @RequestHeader(value="UserID", required=false, defaultValue="null") String userId,
+        @RequestHeader(value=OAuthReturn.CLIENT_HEADER, required=false) String client
     )
     {
         if (this.tockensController.isUserAuthorized(access_token, userId) < 1) {
@@ -95,7 +100,7 @@ public class LoginService extends Handler
         if (Handler.userSpotify.isAccountMonitored(userId)) {
             return ResponseEntity.status(HttpStatus.ALREADY_REPORTED).body("User Already Saved");
         }
-        return ResponseEntity.ok().body(Handler.userSpotify.getAuthorizationUri(userId));
+        return ResponseEntity.ok().body(Handler.userSpotify.getAuthorizationUri(userId, OAuthReturn.fromMobile(client)));
     }
 
     @CrossOrigin(origins = "http://localhost:8081")
@@ -119,19 +124,20 @@ public class LoginService extends Handler
     @PostMapping("/login/threads")
     public ResponseEntity<?> getAuthorisationCode(
         @RequestHeader(value="Authorization", required=false, defaultValue="null") String access_token,
-        @RequestHeader(value="UserID", required=false, defaultValue="null") String userId
+        @RequestHeader(value="UserID", required=false, defaultValue="null") String userId,
+        @RequestHeader(value=OAuthReturn.CLIENT_HEADER, required=false) String client
     )
     {
-        if (this.tockensController.isUserAuthorized(access_token, userId) <= 1) {
+        if (this.tockensController.isUserAuthorized(access_token, userId) < 1) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Error : User with Token = \"" + access_token + "\" and UserId = \"" + userId + "\" is unauthorized.");
         }
-        String redirectUri = "https://promptly-normal-maggot.ngrok-free.app/threads/request";
+        String redirectUri = this.threadsRedirectUri;
         String connectUrl = "https://threads.net/oauth/authorize" +
            "?client_id=" + appId +
            "&redirect_uri=" + redirectUri +
            "&scope=threads_basic,threads_read_replies,threads_manage_insights,threads_manage_replies,threads_content_publish" +
            "&response_type=code" +
-           "&state=" + userId;
+           "&state=" + OAuthReturn.wrapState(userId, OAuthReturn.fromMobile(client));
         return ResponseEntity.ok().body(connectUrl);
     }
 

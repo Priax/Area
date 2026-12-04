@@ -3,6 +3,7 @@ package com.example.area_backend.Services;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
+import java.net.URI;
 import java.net.URL;
 import java.util.Arrays;
 import java.util.List;
@@ -203,7 +204,7 @@ public class ServiceController
         try {
             String data = "?fields=username" +
                           "&access_token=" + credential.getString("threads_access_token");
-            URL url = new URL(publishUrl + data);
+            URL url = URI.create(publishUrl + data).toURL();
             HttpURLConnection connection = (HttpURLConnection) url.openConnection();
             connection.setRequestMethod("GET");
             connection.setDoOutput(true);

@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.area_backend.ParserJson;
+import com.example.area_backend.Auth.OAuthReturn;
 import com.example.area_backend.Tuple;
 import com.example.area_backend.TableDb.AccountApi.AccountApiService;
 import com.example.area_backend.TableDb.Tokens.TokenController;
@@ -24,6 +25,7 @@ import java.io.InputStreamReader;
 
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.URI;
 import java.net.URL;
 
 
@@ -35,6 +37,9 @@ public class Threads {
 
     @Value("${spring.services.threads.applicationId}")
 	private String appId;
+
+    @Value("${THREADS_REDIRECT_URI:}")
+    private String threadsRedirectUri;
 
     @Value("${spring.services.threads.secretKey}")
 	private String secretKey;
@@ -51,7 +56,7 @@ public class Threads {
             String data = "?grant_type=th_exchange_token" +
                           "&client_secret=" + secretKey +
                           "&access_token=" + access_token;
-            URL url = new URL(tokenUrl + data);
+            URL url = URI.create(tokenUrl + data).toURL();
             HttpURLConnection connection = (HttpURLConnection) url.openConnection();
             connection.setRequestMethod("GET");
             connection.setDoOutput(true);
@@ -78,13 +83,14 @@ public class Threads {
     @GetMapping("/request")
     public ResponseEntity<?> getCodeForAccessToken(
         @RequestParam("code") String code,
-        @RequestParam("state") String userID
+        @RequestParam("state") String state
     )
     {
-        String redirectUri = "https://promptly-normal-maggot.ngrok-free.app/threads/request";
+        String userID = OAuthReturn.unwrapState(state);
+        String redirectUri = this.threadsRedirectUri;
         String tokenUrl = "https://graph.threads.net/oauth/access_token";
         try {
-            URL url = new URL(tokenUrl);
+            URL url = URI.create(tokenUrl).toURL();
             HttpURLConnection connection = (HttpURLConnection) url.openConnection();
             connection.setRequestMethod("POST");
             connection.setDoOutput(true);
@@ -132,7 +138,7 @@ public class Threads {
         } catch (Exception e) {
             e.printStackTrace();
         }
-        return ResponseEntity.ok().body("You can close this window.");
+        return OAuthReturn.done(state);
     }
 
 }

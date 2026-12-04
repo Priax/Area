@@ -171,7 +171,7 @@ public class ReactionController {
     @PutMapping("/update")
     public ResponseEntity<?> updateReaction(
         @RequestHeader(value="Authorization", required=false, defaultValue="null") String access_token,
-        @RequestHeader(value="ReactionID", required=false, defaultValue="null") String userId,
+        @RequestHeader(value="UserID", required=false, defaultValue="null") String userId,
         @RequestBody ReactionsTable reaction)
     {
         Long userLongId;
@@ -184,17 +184,27 @@ public class ReactionController {
         if (roleNbr == 0) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Error : User with Token = \"" + access_token + "\" and UserId = \"" + userId + "\" is unauthorized.");
         }
-        if (reaction == null) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Error : Value to update reation in body is required.");
+        if (reaction == null || reaction.getId() == null) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Error : Reaction with an id is required in body.");
         }
-        if (roleNbr == 1 && !reaction.getId().equals(userLongId)) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Error : User with UserId = \"" + userId + "\" cannot change data from not himself.");
+        Optional<ReactionsTable> stored = this.reactionsService.getReactionById(String.valueOf(reaction.getId()));
+        if (!stored.isPresent()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Error : Id = " + reaction.getId() + " not found.");
         }
-        this.existingReactionTable = this.reactionsService.updateReaction(reaction);
-        if (this.existingReactionTable.isPresent()) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Error : Id = " + reaction.getId() + " not found.");
+        ReactionsTable existing = stored.get();
+        if (roleNbr == 1 && !existing.getActionTable().getUserTable().getId().equals(userLongId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Error : User with UserId = \"" + userId + "\" cannot change data from not himself.");
         }
-        return ResponseEntity.ok().body(this.existingReactionTable.get());
+        existing.setOrderReactions(reaction.getOrderReactions());
+        existing.setWait(reaction.getWait());
+        existing.setService(reaction.getService());
+        existing.setValues(reaction.getValues());
+        existing.setDate(reaction.getDate());
+        Optional<ReactionsTable> updated = this.reactionsService.updateReaction(existing);
+        if (!updated.isPresent()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Error : Id = " + reaction.getId() + " not found.");
+        }
+        return ResponseEntity.ok().body(updated.get());
     }
 
     @CrossOrigin(origins = "http://localhost:8081")

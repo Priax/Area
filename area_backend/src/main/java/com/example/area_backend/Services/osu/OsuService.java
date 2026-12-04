@@ -7,12 +7,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -22,21 +21,33 @@ import java.util.Map;
 @Service
 public class OsuService {
     private static final String BASE_URL = "https://osu.ppy.sh/api/v2/";
-    private static final String APP_ID = "32002";
-    // private static final String CLIENT_ID = "27370985";
+    private final String appId;
 
-    private final RestTemplate restTemplate;
+    private final RestClient restClient;
     private final String accessToken;
 
     @Autowired
-    public OsuService(@Value("${OSU_CLIENT_SECRET}") String clientSecret) throws Exception {
-        this.restTemplate = new RestTemplate();
-        this.accessToken = getAccessToken(clientSecret);
+    public OsuService(@Value("${OSU_CLIENT_ID:}") String appId, @Value("${OSU_CLIENT_SECRET}") String clientSecret) {
+        this.appId = appId;
+        this.restClient = RestClient.create();
+        String token = null;
+        try {
+            token = getAccessToken(clientSecret);
+        } catch (Exception e) {
+            System.err.println("osu! désactivé: " + e.getMessage());
+        }
+        this.accessToken = token;
+    }
+
+    private void requireToken() {
+        if (this.accessToken == null) {
+            throw new IllegalStateException("osu! n'est pas configuré");
+        }
     }
 
     public String getAccessToken(String clientSecret) throws Exception {
         Map<String, String> formParams = new HashMap<>();
-        formParams.put("client_id", APP_ID);
+        formParams.put("client_id", this.appId);
         formParams.put("client_secret", clientSecret);
         formParams.put("grant_type", "client_credentials");
         formParams.put("scope", "public");
@@ -45,24 +56,26 @@ public class OsuService {
         headers.add("Content-Type", "application/json");
 
         HttpEntity<Map<String, String>> requestEntity = new HttpEntity<>(formParams, headers);
-        ResponseEntity<String> response = restTemplate.postForEntity(
-                "https://osu.ppy.sh/oauth/token", requestEntity, String.class
-        );
+        ResponseEntity<String> response = restClient.post()
+                .uri("https://osu.ppy.sh/oauth/token")
+                .headers(h -> h.addAll(requestEntity.getHeaders()))
+                .body(new JSONObject(requestEntity.getBody()).toString())
+                .retrieve()
+                .toEntity(String.class);
 
         JSONObject responseBody = new JSONObject(response.getBody());
         return responseBody.getString("access_token");
     }
 
     public User getUserData(String userId) throws Exception {
+        requireToken();
         String endpoint = BASE_URL + "users/" + userId;
 
         HttpHeaders headers = new HttpHeaders();
         headers.add("Authorization", "Bearer " + accessToken);
 
         HttpEntity<String> entity = new HttpEntity<>(headers);
-        ResponseEntity<String> response = restTemplate.exchange(
-                endpoint, HttpMethod.GET, entity, String.class
-        );
+        ResponseEntity<String> response = restClient.get().uri(endpoint).headers(h -> h.addAll(entity.getHeaders())).retrieve().toEntity(String.class);
 
         JSONObject jsonResponse = new JSONObject(response.getBody());
         return new User(
@@ -74,6 +87,7 @@ public class OsuService {
     }
 
     public List<Beatmapset> getUserBeatmaps(long userId, String type, int limit, int offset) throws Exception {
+        requireToken();
         String endpoint = BASE_URL + "users/" + userId + "/beatmapsets/" + type + "?limit=" + limit + "&offset=" + offset;
 
         HttpHeaders headers = new HttpHeaders();
@@ -81,7 +95,7 @@ public class OsuService {
 
         HttpEntity<String> entity = new HttpEntity<>(headers);
         try {
-            ResponseEntity<String> response = restTemplate.exchange(endpoint, HttpMethod.GET, entity, String.class);
+            ResponseEntity<String> response = restClient.get().uri(endpoint).headers(h -> h.addAll(entity.getHeaders())).retrieve().toEntity(String.class);
             // System.err.println(response.getStatusCode());
 
             if (!response.getStatusCode().is2xxSuccessful()) {

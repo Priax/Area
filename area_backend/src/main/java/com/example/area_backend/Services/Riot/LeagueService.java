@@ -5,10 +5,9 @@ import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,11 +22,11 @@ public class LeagueService {
 
     private static final String BASE_URL = "https://euw1.api.riotgames.com/lol/";
     private static final String ACCOUNT_URL = "https://europe.api.riotgames.com/riot/";
-    private final RestTemplate restTemplate;
+    private final RestClient restClient;
     private final String apiKey;
 
     public LeagueService(@Value("${RIOT_API_KEY}") String apiKey) {
-        this.restTemplate = new RestTemplate();
+        this.restClient = RestClient.create();
         this.apiKey = apiKey;
     }
 
@@ -41,9 +40,7 @@ public class LeagueService {
         String endpoint = ACCOUNT_URL + "account/v1/accounts/by-riot-id/" + GameName + "/" + TagLine; // TagLine without the #
         HttpEntity<String> entity = new HttpEntity<>(getHeaders());
 
-        ResponseEntity<String> response = restTemplate.exchange(
-                endpoint, HttpMethod.GET, entity, String.class
-        );
+        ResponseEntity<String> response = restClient.get().uri(endpoint).headers(h -> h.addAll(entity.getHeaders())).retrieve().toEntity(String.class);
 
         JSONObject json = new JSONObject(response.getBody());
         return new Account(json.getString("puuid"), json.getString("gameName"), json.getString("tagLine"));
@@ -53,9 +50,7 @@ public class LeagueService {
         String endpoint = BASE_URL + "summoner/v4/summoners/by-puuid/" + summonerPuuid;
         HttpEntity<String> entity = new HttpEntity<>(getHeaders());
 
-        ResponseEntity<String> response = restTemplate.exchange(
-                endpoint, HttpMethod.GET, entity, String.class
-        );
+        ResponseEntity<String> response = restClient.get().uri(endpoint).headers(h -> h.addAll(entity.getHeaders())).retrieve().toEntity(String.class);
 
         JSONObject json = new JSONObject(response.getBody());
         return new Summoner(
@@ -68,9 +63,7 @@ public class LeagueService {
         String endpoint = BASE_URL + "league/v4/entries/by-summoner/" + summonerId;
         HttpEntity<String> entity = new HttpEntity<>(getHeaders());
 
-        ResponseEntity<String> response = restTemplate.exchange(
-                endpoint, HttpMethod.GET, entity, String.class
-        );
+        ResponseEntity<String> response = restClient.get().uri(endpoint).headers(h -> h.addAll(entity.getHeaders())).retrieve().toEntity(String.class);
 
         JSONArray jsonArray = new JSONArray(response.getBody());
         List<LeagueEntry> leagueEntries = new ArrayList<>();
@@ -91,9 +84,7 @@ public class LeagueService {
         String endpoint = "https://europe.api.riotgames.com/lol/match/v5/matches/by-puuid/" + puuid + "/ids";
         HttpEntity<String> entity = new HttpEntity<>(getHeaders());
 
-        ResponseEntity<String> response = restTemplate.exchange(
-                endpoint, HttpMethod.GET, entity, String.class
-        );
+        ResponseEntity<String> response = restClient.get().uri(endpoint).headers(h -> h.addAll(entity.getHeaders())).retrieve().toEntity(String.class);
 
         JSONArray jsonArray = new JSONArray(response.getBody());
         List<String> matches = new ArrayList<>();

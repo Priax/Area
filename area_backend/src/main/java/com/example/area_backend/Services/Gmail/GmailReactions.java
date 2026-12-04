@@ -5,10 +5,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
 
-import javax.mail.MessagingException;
-import javax.mail.Session;
-import javax.mail.internet.InternetAddress;
-import javax.mail.internet.MimeMessage;
+import jakarta.mail.MessagingException;
+import jakarta.mail.Session;
+import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeMessage;
 
 import org.apache.commons.codec.binary.Base64;
 import org.json.JSONException;
@@ -56,7 +56,7 @@ public class GmailReactions
         MimeMessage email = new MimeMessage(session);
         try {
             email.setFrom(new InternetAddress(from));
-            email.setRecipient(javax.mail.Message.RecipientType.TO, new InternetAddress(to));
+            email.setRecipient(jakarta.mail.Message.RecipientType.TO, new InternetAddress(to));
             email.setSubject(subject);
             email.setText(text);
         } catch (MessagingException e) {
@@ -129,7 +129,7 @@ public class GmailReactions
             mimeMessage = new MimeMessage(session, new java.io.ByteArrayInputStream(emailBytes));
             forwardMessage = new MimeMessage(session);
             forwardMessage.setFrom(new InternetAddress(from));
-            forwardMessage.setRecipient(javax.mail.Message.RecipientType.TO, new InternetAddress(to));
+            forwardMessage.setRecipient(jakarta.mail.Message.RecipientType.TO, new InternetAddress(to));
             subject = mimeMessage.getSubject();
             object = mimeMessage.getContent();
             forwardMessage.setSubject("Fwd: " + subject);

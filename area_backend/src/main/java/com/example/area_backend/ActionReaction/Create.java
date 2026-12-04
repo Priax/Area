@@ -26,7 +26,7 @@ public class Create {
     @Autowired
     private ReactionsRepo reactionsRepo;
 
-    private boolean checkData(ActionReaction actionReaction, List<ReactionsTable> reactionsList)
+    boolean checkData(ActionReaction actionReaction, List<ReactionsTable> reactionsList)
     {
         if (actionReaction.getActionValues() == null || actionReaction.getDate() == null
         || actionReaction.getServiceAction() == null || reactionsList == null) {
@@ -50,12 +50,10 @@ public class Create {
     public Tuple<Long, Long> create(ActionReaction actionReaction)
     {
         List<ReactionsTable> reactionsList = actionReaction.getReactionsList();
-        int size;
 
         if (!this.checkData(actionReaction, reactionsList)) {
             return (new Tuple<>((long)-1, null));
         }
-        size = reactionsList.size();
         Long userLongId = Long.valueOf(actionReaction.getUserId());
         ActionsTable newAction = new ActionsTable(
             null, usersRepo.getReferenceById(userLongId), actionReaction.getServiceAction(),
@@ -64,14 +62,20 @@ public class Create {
             LocalDate.parse(actionReaction.getDate())
         );
         ActionsTable resultAction = this.actionsRepo.save(newAction);
+        ReactionsTable resultReaction = this.saveReactions(resultAction, reactionsList);
+        return (new Tuple<>(resultAction.getId(), resultReaction == null ? null : resultReaction.getId()));
+    }
+
+    ReactionsTable saveReactions(ActionsTable action, List<ReactionsTable> reactionsList)
+    {
         ReactionsTable resultReaction = null;
-        for (int i = 0; i < size; i++) {
+        for (ReactionsTable reaction : reactionsList) {
             ReactionsTable newReaction = new ReactionsTable(
-                null, resultAction, reactionsList.get(i).getOrderReactions(), reactionsList.get(i).getWait(),
-                reactionsList.get(i).getService(), reactionsList.get(i).getValues(), reactionsList.get(i).getDate()
+                null, action, reaction.getOrderReactions(), reaction.getWait(),
+                reaction.getService(), reaction.getValues(), reaction.getDate()
             );
             resultReaction = this.reactionsRepo.save(newReaction);
         }
-        return (new Tuple<>(resultAction.getId(), resultReaction == null ? null : resultReaction.getId()));
+        return (resultReaction);
     }
 }

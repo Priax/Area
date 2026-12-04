@@ -3,6 +3,7 @@ package com.example.area_backend.Services.Threads;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
+import java.net.URI;
 import java.net.URL;
 import java.util.List;
 import java.util.Map;
@@ -84,7 +85,7 @@ public class UserThreads {
         try {
             String data = "?metric=followers_count" +
                           "&access_token=" + credentials.getString("threads_access_token");
-            URL url = new URL(publishUrl + data);
+            URL url = URI.create(publishUrl + data).toURL();
             HttpURLConnection connection = (HttpURLConnection) url.openConnection();
             connection.setRequestMethod("GET");
             connection.setDoOutput(true);
